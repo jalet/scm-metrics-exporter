@@ -40,6 +40,11 @@ type ExporterSpec struct {
 	// +optional
 	Image string `json:"image,omitempty"`
 
+	// ImagePullSecrets are set on the collection Job pods, so they can pull the exporter
+	// image from a private registry.
+	// +optional
+	ImagePullSecrets []corev1.LocalObjectReference `json:"imagePullSecrets,omitempty"`
+
 	// Resources are the collection Job container's compute resources.
 	// +optional
 	Resources corev1.ResourceRequirements `json:"resources,omitempty"`

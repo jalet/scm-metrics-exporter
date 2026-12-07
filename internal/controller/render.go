@@ -107,10 +107,11 @@ func collectionJob(in renderInput) *batchv1.Job {
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},
 				Spec: corev1.PodSpec{
-					RestartPolicy:   corev1.RestartPolicyNever,
-					Containers:      []corev1.Container{container},
-					Volumes:         append(in.volumes, in.spec.Volumes...),
-					SecurityContext: restrictedPodSecurityContext(),
+					RestartPolicy:    corev1.RestartPolicyNever,
+					ImagePullSecrets: in.spec.ImagePullSecrets,
+					Containers:       []corev1.Container{container},
+					Volumes:          append(in.volumes, in.spec.Volumes...),
+					SecurityContext:  restrictedPodSecurityContext(),
 				},
 			},
 		},

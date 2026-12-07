@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -114,6 +115,42 @@ func TestGitlabJobExtraVolumesAndEnv(t *testing.T) {
 	}
 	if last := container.Env[len(container.Env)-1]; last.Name != "OTEL_METRICS_EXPORTER" || last.Value != "none" {
 		t.Fatalf("last env = %+v, want the CR's OTEL_METRICS_EXPORTER override", last)
+	}
+}
+
+// TestJobImagePullSecrets checks the CR's imagePullSecrets reach the collection Job pod,
+// and that a CR without them leaves the pod's list empty.
+func TestJobImagePullSecrets(t *testing.T) {
+	tests := []struct {
+		name string
+		give []corev1.LocalObjectReference
+		want []corev1.LocalObjectReference
+	}{
+		{name: "unset", give: nil, want: nil},
+		{
+			name: "set",
+			give: []corev1.LocalObjectReference{{Name: "registry-pull"}},
+			want: []corev1.LocalObjectReference{{Name: "registry-pull"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cr := &scmv1alpha1.GitLabMetricsExporter{
+				ObjectMeta: metav1.ObjectMeta{Name: "gl", Namespace: "ns"},
+				Spec: scmv1alpha1.GitLabMetricsExporterSpec{
+					ExporterSpec: scmv1alpha1.ExporterSpec{
+						Export:            scmv1alpha1.ExportConfig{OTLPEndpoint: "http://otel:4318"},
+						CredentialsSecret: corev1.LocalObjectReference{Name: "creds"},
+						ImagePullSecrets:  tt.give,
+					},
+					TargetType: "group", Group: "acme", TokenKey: "token",
+				},
+			}
+			got := gitlabJob(cr, "img", "acme/repo").Spec.Template.Spec.ImagePullSecrets
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Fatalf("imagePullSecrets mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 

@@ -17,6 +17,7 @@ These fields are present on both `GitHubMetricsExporter` and `GitLabMetricsExpor
 | `parallelism` | integer | `3` | Max concurrent collection Jobs (minimum 1). Bounds concurrent API pressure on the shared credential. |
 | `rateLimitThreshold` | integer | `200` | Pause dispatching new collection Jobs when the credential's remaining API budget falls below this floor, resuming after the provider's rate-limit window resets. `0` disables the guard. See [Rate-limit handling](#rate-limit-handling). |
 | `image` | string | (operator image) | Override the collection-Job container image. |
+| `imagePullSecrets` | `[]LocalObjectReference` | none | Set on the collection-Job pods, for pulling the exporter image from a private registry. The operator's own pod takes the chart's `imagePullSecrets`; the Jobs need this as well, because they run as the namespace's `default` ServiceAccount. |
 | `resources` | ResourceRequirements | none | Collection-Job container compute resources. |
 | `volumes` | `[]Volume` | none | Added to the collection-Job pods, after any the operator sets (the GitHub App key). For example a Secret or ConfigMap holding a private CA. See [Trust a private CA](how-to-trust-a-private-ca.md). |
 | `volumeMounts` | `[]VolumeMount` | none | Added to the collection-Job container. |
