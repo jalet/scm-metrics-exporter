@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/jalet/scm-metrics-exporter/compare/v0.10.0...v0.11.0) (2026-12-08)
+
+
+### Features
+
+* **operator:** set imagePullSecrets on collection Jobs ([#48](https://github.com/jalet/scm-metrics-exporter/issues/48)) ([bdbb3f2](https://github.com/jalet/scm-metrics-exporter/commit/bdbb3f2be8d0c9d3f6aeee59c05abe2cf49186ad))
+
 ## [0.10.0](https://github.com/jalet/scm-metrics-exporter/compare/v0.9.1...v0.10.0) (2026-11-17)
 
 
