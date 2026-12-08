@@ -62,6 +62,11 @@ func (in *ExportConfig) DeepCopy() *ExportConfig {
 func (in *ExporterSpec) DeepCopyInto(out *ExporterSpec) {
 	*out = *in
 	out.DiscoveryInterval = in.DiscoveryInterval
+	if in.ImagePullSecrets != nil {
+		in, out := &in.ImagePullSecrets, &out.ImagePullSecrets
+		*out = make([]v1.LocalObjectReference, len(*in))
+		copy(*out, *in)
+	}
 	in.Resources.DeepCopyInto(&out.Resources)
 	if in.Volumes != nil {
 		in, out := &in.Volumes, &out.Volumes
