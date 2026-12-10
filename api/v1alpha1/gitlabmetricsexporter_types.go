@@ -37,6 +37,25 @@ type GitLabMetricsExporterSpec struct {
 	// gitlab.com.
 	// +optional
 	BaseURL string `json:"baseURL,omitempty"`
+
+	// ReviewItems counts open merge requests by author and class label on scm_review_items_open_by.
+	// +optional
+	ReviewItems *ReviewItemsSpec `json:"reviewItems,omitempty"`
+}
+
+// ReviewItemsSpec selects the merge requests counted on scm_review_items_open_by.
+type ReviewItemsSpec struct {
+	// Authors are the usernames whose open merge requests are counted.
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=10
+	// +kubebuilder:validation:items:Pattern=`^[^,]+$`
+	Authors []string `json:"authors"`
+
+	// Labels are class labels in priority order; a merge request counts under the first it carries, else "none".
+	// +kubebuilder:validation:MaxItems=10
+	// +kubebuilder:validation:items:Pattern=`^[^,]+$`
+	// +optional
+	Labels []string `json:"labels,omitempty"`
 }
 
 // +kubebuilder:object:root=true

@@ -30,6 +30,7 @@ credentials and rate budgets.
 | OTel instrument | Type | Attributes | Prometheus name |
 |---|---|---|---|
 | `scm.review_items.open` | gauge | provider, repo | `scm_review_items_open` |
+| `scm.review_items.open_by` | gauge | provider, repo, author, label | `scm_review_items_open_by` |
 | `scm.security_findings.open` | gauge | provider, repo, severity, category | `scm_security_findings_open` |
 | `scm.api.rate_limit_remaining` | gauge | provider, resource | `scm_api_rate_limit_remaining` |
 | `scm.exporter.scrape_errors` | counter | provider, source | `scm_exporter_scrape_errors_total` |
@@ -77,6 +78,17 @@ cycle: compute a failure ratio in the query, e.g. `failure / (success+failure)`.
 - **GitLab** captures posture for **group** targets via a GraphQL sweep of the group's
   projects (visibility, archived, default-branch `branchRules`, and `securityScanners`);
   **user** targets emit MR counts only, so they carry no `scm_repo_info`.
+
+`scm_review_items_open_by` (GitLab only, opt-in via `spec.reviewItems`) counts open merge
+requests by the configured `authors`, for example a dependency bot. Each one counts once,
+under the first of the configured `labels` it carries, in list order, or under
+`label="none"` when it carries none of them. With `labels: [dep:security, dep:high,
+dep:medium, dep:low]`, an MR labelled both `dep:low` and `dep:security` counts as
+`dep:security`. Every configured author and label is emitted for every project, zeros
+included, so the series count is projects × authors × (labels + 1). Labels match exactly.
+The counts come from the same merge-request pages as `scm_review_items_open`, so they cost
+no extra API calls. When those pages fail, the project emits no `scm_review_items_open_by`
+series for that run.
 
 Example: repos in an org missing branch protection --
 `scm_repo_info{branch_protected="false"}`.
@@ -306,6 +318,8 @@ The exporter is configured entirely by environment variables.
 | `GITHUB_TOKEN` | | PAT auth. |
 | `GITHUB_APP_ID` / `GITHUB_APP_INSTALLATION_ID` / `GITHUB_APP_PRIVATE_KEY_PATH` | | GitHub App auth. |
 | `GITHUB_CODE_SCANNING_TOOL` | (all tools) | Optional SARIF tool filter (for example `CodeQL`). |
+| `GITLAB_REVIEW_AUTHORS` | (none) | Comma list of usernames whose open MRs `scm_review_items_open_by` counts. Unset turns it off. |
+| `GITLAB_REVIEW_LABELS` | (none) | Comma list of class labels, first match wins; an MR with none counts as `none`. Requires `GITLAB_REVIEW_AUTHORS`. |
 | `SCM_FINDING_DIMENSIONS` | (none) | Comma list of optional finding labels: `ecosystem`, `tool`. Off by default (raises cardinality). |
 | `SCM_COLLECT_LIFECYCLE` | `false` | Enable resolved-finding collection: `scm_finding_remediation_seconds` and `scm_findings_by_state`. Requires `VALKEY_ADDR`. |
 | `SCM_RESOLUTION_WINDOW` | `2160h` | How far back resolved findings are collected, and the Valkey dedup TTL. Used when `SCM_COLLECT_LIFECYCLE=true`. |

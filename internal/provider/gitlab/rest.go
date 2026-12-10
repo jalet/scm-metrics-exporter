@@ -9,6 +9,8 @@ import (
 	"strconv"
 
 	zlog "github.com/rs/zerolog/log"
+
+	"github.com/jalet/scm-metrics-exporter/internal/provider"
 )
 
 type restClient struct {
@@ -21,6 +23,7 @@ type restProject struct {
 	id                int64
 	pathWithNamespace string // == GraphQL fullPath; the merge key
 	openMRs           int
+	reviewItems       []provider.ReviewItemStat
 }
 
 type restResult struct {
@@ -74,7 +77,7 @@ func (p *Provider) collectRESTForGroup(ctx context.Context, group string) (restR
 	zlog.Debug().Str("provider", "gitlab").Str("source", "rest").Str("group", group).
 		Int("projects", len(res.projects)).Msg("gitlab project listing complete")
 
-	counts := make(map[int64]int)
+	tallies := make(map[int64]*mrTally)
 	mrPath := fmt.Sprintf("/groups/%s/merge_requests?state=opened&scope=all&per_page=100", gid)
 	for page, next := 0, "1"; next != "" && page < p.maxPages; page++ {
 		body, nextPage, rate, ok, err := p.rest.getPage(ctx, mrPath+"&page="+next)
@@ -84,24 +87,32 @@ func (p *Provider) collectRESTForGroup(ctx context.Context, group string) (restR
 		if err != nil {
 			return res, err
 		}
-		var mrs []struct {
-			ProjectID int64 `json:"project_id"`
-		}
+		var mrs []openMR
 		if err := json.Unmarshal(body, &mrs); err != nil {
 			return res, fmt.Errorf("gitlab rest: decode merge requests: %w", err)
 		}
 		for _, mr := range mrs {
-			counts[mr.ProjectID]++
+			t, seen := tallies[mr.ProjectID]
+			if !seen {
+				t = &mrTally{}
+				tallies[mr.ProjectID] = t
+			}
+			t.add(mr, p.review)
 		}
 		zlog.Debug().Str("provider", "gitlab").Str("source", "rest").Str("group", group).Str("phase", "merge_requests").
 			Int("page", page).Int("in_page", len(mrs)).Msg("fetched merge requests page")
 		next = nextPage
 	}
 	for i := range res.projects {
-		res.projects[i].openMRs = counts[res.projects[i].id] // absent -> 0
+		var t mrTally // absent -> 0
+		if found := tallies[res.projects[i].id]; found != nil {
+			t = *found
+		}
+		res.projects[i].openMRs = t.open
+		res.projects[i].reviewItems = p.review.stats(t.review)
 	}
 	zlog.Debug().Str("provider", "gitlab").Str("source", "rest").Str("group", group).
-		Int("projects_with_open_mrs", len(counts)).Msg("gitlab merge request sweep complete")
+		Int("projects_with_open_mrs", len(tallies)).Msg("gitlab merge request sweep complete")
 	return res, nil
 }
 
@@ -141,39 +152,42 @@ func (p *Provider) collectRESTForUser(ctx context.Context, user string) (restRes
 	}
 
 	for i := range res.projects {
-		count, rate, ok, err := p.countProjectOpenMRs(ctx, res.projects[i].id)
+		t, rate, ok, err := p.countProjectOpenMRs(ctx, strconv.FormatInt(res.projects[i].id, 10))
 		if ok {
 			res.rate, res.rateKnown = rate, true
 		}
 		if err != nil {
 			return res, err
 		}
-		res.projects[i].openMRs = count
+		res.projects[i].openMRs = t.open
+		res.projects[i].reviewItems = p.review.stats(t.review)
 	}
 	zlog.Debug().Str("provider", "gitlab").Str("source", "rest").Str("user", user).
 		Int("projects", len(res.projects)).Msg("gitlab user projects + per-project MR counts complete")
 	return res, nil
 }
 
-// countProjectOpenMRs tallies a single project's open merge requests across pages.
-func (p *Provider) countProjectOpenMRs(ctx context.Context, projectID int64) (count int, rate int64, rateKnown bool, err error) {
-	path := fmt.Sprintf("/projects/%d/merge_requests?state=opened&per_page=100", projectID)
+// countProjectOpenMRs tallies one project's open merge requests across pages; ref is its id or escaped path.
+func (p *Provider) countProjectOpenMRs(ctx context.Context, ref string) (t mrTally, rate int64, rateKnown bool, err error) {
+	path := fmt.Sprintf("/projects/%s/merge_requests?state=opened&per_page=100", ref)
 	for page, next := 0, "1"; next != "" && page < p.maxPages; page++ {
 		body, nextPage, r, ok, e := p.rest.getPage(ctx, path+"&page="+next)
 		if ok {
 			rate, rateKnown = r, true
 		}
 		if e != nil {
-			return count, rate, rateKnown, e
+			return t, rate, rateKnown, e
 		}
-		var mrs []json.RawMessage
+		var mrs []openMR
 		if e := json.Unmarshal(body, &mrs); e != nil {
-			return count, rate, rateKnown, fmt.Errorf("gitlab rest: decode merge requests: %w", e)
+			return t, rate, rateKnown, fmt.Errorf("gitlab rest: decode merge requests: %w", e)
 		}
-		count += len(mrs)
+		for _, mr := range mrs {
+			t.add(mr, p.review)
+		}
 		next = nextPage
 	}
-	return count, rate, rateKnown, nil
+	return t, rate, rateKnown, nil
 }
 
 // getPage GETs one page and returns the body, the X-Next-Page value ("" on the last

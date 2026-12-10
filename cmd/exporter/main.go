@@ -177,6 +177,8 @@ func buildProvider(cfg config.Config, repo string) (provider.Provider, error) {
 			WorkflowLookback: cfg.GitLab.WorkflowLookback,
 			CollectLifecycle: cfg.Lifecycle.Enabled,
 			ResolutionWindow: cfg.Lifecycle.ResolutionWindow,
+			ReviewAuthors:    cfg.GitLab.ReviewAuthors,
+			ReviewLabels:     cfg.GitLab.ReviewLabels,
 		})
 		if err != nil {
 			return nil, err

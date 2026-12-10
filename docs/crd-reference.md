@@ -115,6 +115,8 @@ Short name `glme`. Spec = `ExporterSpec` plus:
 | `user` | string | (required for `user`) | GitLab user namespace. |
 | `tokenKey` | string | (required) | Secret key holding the GitLab access token. |
 | `baseURL` | string | (gitlab.com) | API base URL for a self-hosted instance. |
+| `reviewItems.authors` | `[]string` (1-10, no commas) | (off) | Usernames whose open MRs `scm_review_items_open_by` counts. Setting `reviewItems` turns the gauge on. |
+| `reviewItems.labels` | `[]string` (up to 10, no commas) | none | Class labels in priority order; each MR counts under the first it carries, else `none`. |
 
 **Validation (CEL):** `targetType: group` requires a non-empty `group`; `targetType: user`
 requires a non-empty `user`.

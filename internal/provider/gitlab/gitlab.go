@@ -58,7 +58,10 @@ type Options struct {
 	CollectLifecycle bool
 	// ResolutionWindow bounds how far back resolved findings are counted (default 90 days).
 	ResolutionWindow time.Duration
-	HTTPClient       *http.Client
+	// ReviewAuthors turns on open-MR counts by author; ReviewLabels are the class labels, first match wins.
+	ReviewAuthors []string
+	ReviewLabels  []string
+	HTTPClient    *http.Client
 }
 
 // Provider polls a GitLab group or user for review items and security findings.
@@ -71,6 +74,7 @@ type Provider struct {
 	workflowLookback time.Duration
 	collectLifecycle bool
 	resolutionWindow time.Duration
+	review           *reviewClassifier
 }
 
 // defaultWorkflowLookback bounds recent pipeline collection when unset.
@@ -118,6 +122,7 @@ func New(opts Options) (*Provider, error) {
 		workflowLookback: lookback,
 		collectLifecycle: opts.CollectLifecycle,
 		resolutionWindow: resolutionWindow,
+		review:           newReviewClassifier(opts.ReviewAuthors, opts.ReviewLabels),
 	}, nil
 }
 
@@ -210,7 +215,9 @@ func mergeRepos(projects []restProject, vulnFindings map[string][]provider.Findi
 		return r
 	}
 	for _, pr := range projects {
-		get(pr.pathWithNamespace).OpenReviewItems = pr.openMRs
+		r := get(pr.pathWithNamespace)
+		r.OpenReviewItems = pr.openMRs
+		r.ReviewItems = pr.reviewItems
 	}
 	for fullPath, fs := range vulnFindings {
 		r := get(fullPath)

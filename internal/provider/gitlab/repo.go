@@ -96,7 +96,7 @@ type projectPostureResponse struct {
 // for vulnerability findings and posture. Each failing source is recorded in SourceErrors
 // and yields a partial snapshot; only when every source fails does it return an error.
 func (p *Provider) SnapshotRepo(ctx context.Context, _, repo string) (provider.Snapshot, error) {
-	mrCount, restRate, restKnown, mrErr := p.collectRepoMRs(ctx, repo)
+	mrs, restRate, restKnown, mrErr := p.countProjectOpenMRs(ctx, escapeGroup(repo))
 	findings, vulnRate, vulnKnown, vulnErr := p.collectRepoVulnerabilities(ctx, repo)
 	posture, postRate, postKnown, postErr := p.collectRepoPosture(ctx, repo)
 
@@ -104,7 +104,10 @@ func (p *Provider) SnapshotRepo(ctx context.Context, _, repo string) (provider.S
 		return provider.Snapshot{}, fmt.Errorf("gitlab: all sources failed for %q: %w", repo, errors.Join(mrErr, vulnErr, postErr))
 	}
 
-	rm := provider.RepoMetrics{Name: repo, OpenReviewItems: mrCount}
+	rm := provider.RepoMetrics{Name: repo, OpenReviewItems: mrs.open}
+	if mrErr == nil {
+		rm.ReviewItems = p.review.stats(mrs.review)
+	}
 	rm.Findings = append(rm.Findings, findings...)
 	sortFindings(rm.Findings)
 	if postErr == nil {
@@ -190,27 +193,6 @@ func (p *Provider) collectPipelineRuns(ctx context.Context, path string) ([]prov
 	zlog.Debug().Str("provider", "gitlab").Str("source", "workflows").Str("project", path).
 		Int("sources", len(tally)).Msg("pipelines collected")
 	return provider.WorkflowRunStatsFromTally(tally), nil
-}
-
-// collectRepoMRs counts one project's open merge requests across pages.
-func (p *Provider) collectRepoMRs(ctx context.Context, path string) (count int, rate int64, rateKnown bool, err error) {
-	base := fmt.Sprintf("/projects/%s/merge_requests?state=opened&per_page=100", escapeGroup(path))
-	for page, next := 0, "1"; next != "" && page < p.maxPages; page++ {
-		body, nextPage, r, ok, e := p.rest.getPage(ctx, base+"&page="+next)
-		if ok {
-			rate, rateKnown = r, true
-		}
-		if e != nil {
-			return count, rate, rateKnown, e
-		}
-		var mrs []json.RawMessage
-		if e := json.Unmarshal(body, &mrs); e != nil {
-			return count, rate, rateKnown, fmt.Errorf("gitlab rest: decode merge requests: %w", e)
-		}
-		count += len(mrs)
-		next = nextPage
-	}
-	return count, rate, rateKnown, nil
 }
 
 // collectRepoVulnerabilities pages one project's open findings. A null project or

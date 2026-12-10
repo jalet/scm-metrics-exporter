@@ -470,6 +470,30 @@ spec:
                       More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
                     type: object
                 type: object
+              reviewItems:
+                description: ReviewItems counts open merge requests by author and
+                  class label on scm_review_items_open_by.
+                properties:
+                  authors:
+                    description: Authors are the usernames whose open merge requests
+                      are counted.
+                    items:
+                      pattern: ^[^,]+$
+                      type: string
+                    maxItems: 10
+                    minItems: 1
+                    type: array
+                  labels:
+                    description: Labels are class labels in priority order; a merge
+                      request counts under the first it carries, else "none".
+                    items:
+                      pattern: ^[^,]+$
+                      type: string
+                    maxItems: 10
+                    type: array
+                required:
+                - authors
+                type: object
               targetType:
                 default: group
                 description: |-
