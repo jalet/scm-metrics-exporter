@@ -16,6 +16,7 @@ package provider
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -83,6 +84,30 @@ type RepoMetrics struct {
 	// is populated only when lifecycle collection is enabled, and feeds the finding-state
 	// gauge and (via the store) the remediation histogram.
 	ResolvedFindings []ResolvedFinding
+	// ReviewItems counts open review items by configured author and class label.
+	ReviewItems []ReviewItemStat
+}
+
+// ReviewLabelNone is the class label of a review item that carries none of the configured labels.
+const ReviewLabelNone = "none"
+
+// ReviewItemStat is the count of open review items for one author and class label.
+type ReviewItemStat struct {
+	Author string
+	Label  string
+	Count  int
+}
+
+// ReviewItemStatsFromTally flattens an author -> label -> count tally, sorted by author then label.
+func ReviewItemStatsFromTally(tally map[string]map[string]int) []ReviewItemStat {
+	authors := slices.Sorted(maps.Keys(tally))
+	stats := make([]ReviewItemStat, 0, len(tally))
+	for _, a := range authors {
+		for _, l := range slices.Sorted(maps.Keys(tally[a])) {
+			stats = append(stats, ReviewItemStat{Author: a, Label: l, Count: tally[a][l]})
+		}
+	}
+	return stats
 }
 
 // WorkflowRunStat is the count of recent CI runs for one workflow and conclusion (for

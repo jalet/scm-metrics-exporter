@@ -118,6 +118,52 @@ func TestGitlabJobExtraVolumesAndEnv(t *testing.T) {
 	}
 }
 
+func TestGitlabEnvReviewItems(t *testing.T) {
+	tests := []struct {
+		name        string
+		give        *scmv1alpha1.ReviewItemsSpec
+		wantAuthors string
+		wantLabels  string
+	}{
+		{name: "off when unset"},
+		{
+			name:        "authors only",
+			give:        &scmv1alpha1.ReviewItemsSpec{Authors: []string{"renovate-bot"}},
+			wantAuthors: "renovate-bot",
+		},
+		{
+			name: "authors and labels in order",
+			give: &scmv1alpha1.ReviewItemsSpec{
+				Authors: []string{"renovate-bot", "dependabot"},
+				Labels:  []string{"dep:security", "dep:low"},
+			},
+			wantAuthors: "renovate-bot,dependabot",
+			wantLabels:  "dep:security,dep:low",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cr := &scmv1alpha1.GitLabMetricsExporter{
+				ObjectMeta: metav1.ObjectMeta{Name: "gl", Namespace: "ns"},
+				Spec: scmv1alpha1.GitLabMetricsExporterSpec{
+					ExporterSpec: scmv1alpha1.ExporterSpec{
+						Export:            scmv1alpha1.ExportConfig{OTLPEndpoint: "http://otel:4318"},
+						CredentialsSecret: corev1.LocalObjectReference{Name: "creds"},
+					},
+					TargetType: "group", Group: "acme", TokenKey: "token",
+					ReviewItems: tt.give,
+				},
+			}
+			env := gitlabEnv(cr)
+			authors, _ := getEnv(env, "GITLAB_REVIEW_AUTHORS")
+			labels, _ := getEnv(env, "GITLAB_REVIEW_LABELS")
+			if authors.Value != tt.wantAuthors || labels.Value != tt.wantLabels {
+				t.Errorf("review env = %q / %q, want %q / %q", authors.Value, labels.Value, tt.wantAuthors, tt.wantLabels)
+			}
+		})
+	}
+}
+
 // TestJobImagePullSecrets checks the CR's imagePullSecrets reach the collection Job pod,
 // and that a CR without them leaves the pod's list empty.
 func TestJobImagePullSecrets(t *testing.T) {

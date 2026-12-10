@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -10,6 +11,7 @@ var envKeys = []string{
 	"GITHUB_APP_INSTALLATION_ID", "GITHUB_APP_PRIVATE_KEY_PATH", "GITHUB_CODE_SCANNING_TOOL",
 	"POLL_INTERVAL", "SCM_FINDING_DIMENSIONS",
 	"GITLAB_TARGET_TYPE", "GITLAB_GROUP", "GITLAB_USER", "GITLAB_TOKEN", "GITLAB_URL",
+	"GITLAB_REVIEW_AUTHORS", "GITLAB_REVIEW_LABELS",
 }
 
 func setEnv(t *testing.T, kv map[string]string) {
@@ -172,5 +174,49 @@ func TestLifecycleRequiresValkeyAddr(t *testing.T) {
 	// no VALKEY_ADDR
 	if _, err := Load("github"); err == nil {
 		t.Fatal("expected error when lifecycle enabled without VALKEY_ADDR")
+	}
+}
+
+func TestGitLabReviewItemsConfig(t *testing.T) {
+	tests := []struct {
+		name        string
+		giveAuthors string
+		giveLabels  string
+		wantAuthors []string
+		wantLabels  []string
+		wantErr     bool
+	}{
+		{name: "off by default"},
+		{
+			name:        "lists trimmed and empties dropped",
+			giveAuthors: " renovate-bot ,",
+			giveLabels:  "dep:security, dep:low,,",
+			wantAuthors: []string{"renovate-bot"},
+			wantLabels:  []string{"dep:security", "dep:low"},
+		},
+		{name: "authors without labels", giveAuthors: "renovate-bot", wantAuthors: []string{"renovate-bot"}},
+		{name: "labels need authors", giveLabels: "dep:low", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setEnv(t, map[string]string{
+				"GITLAB_GROUP": "acme", "GITLAB_TOKEN": "t",
+				"GITLAB_REVIEW_AUTHORS": tt.giveAuthors, "GITLAB_REVIEW_LABELS": tt.giveLabels,
+			})
+			cfg, err := Load("gitlab")
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("Load error = nil, want error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if !slices.Equal(cfg.GitLab.ReviewAuthors, tt.wantAuthors) || !slices.Equal(cfg.GitLab.ReviewLabels, tt.wantLabels) {
+				t.Errorf("review = %q / %q, want %q / %q",
+					cfg.GitLab.ReviewAuthors, cfg.GitLab.ReviewLabels, tt.wantAuthors, tt.wantLabels)
+			}
+		})
 	}
 }

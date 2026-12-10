@@ -38,6 +38,7 @@ const (
 // Instrument names (provider-neutral; no github.* prefix).
 const (
 	metricReviewItemsOpen    = "scm.review_items.open"
+	metricReviewItemsOpenBy  = "scm.review_items.open_by"
 	metricSecurityFindings   = "scm.security_findings.open"
 	metricRateLimitRemaining = "scm.api.rate_limit_remaining"
 	metricScrapeErrors       = "scm.exporter.scrape_errors"
@@ -72,6 +73,8 @@ const (
 	attrState                 = "state"
 	attrLE                    = "le"
 	attrResolution            = "resolution"
+	attrAuthor                = "author"
+	attrLabel                 = "label"
 )
 
 // SnapshotSource is the read side of the collector cache that the metrics callback
@@ -166,6 +169,11 @@ func register(meter metric.Meter, src SnapshotSource, dims Dimensions, remediati
 	if err != nil {
 		return nil, fmt.Errorf("metrics: gauge %s: %w", metricReviewItemsOpen, err)
 	}
+	reviewItemsBy, err := meter.Int64ObservableGauge(metricReviewItemsOpenBy,
+		metric.WithDescription("Open review items per repository, by configured author and class label."))
+	if err != nil {
+		return nil, fmt.Errorf("metrics: gauge %s: %w", metricReviewItemsOpenBy, err)
+	}
 	findings, err := meter.Int64ObservableGauge(metricSecurityFindings,
 		metric.WithDescription("Open security findings per repository, by severity and category."))
 	if err != nil {
@@ -214,7 +222,7 @@ func register(meter metric.Meter, src SnapshotSource, dims Dimensions, remediati
 
 	callback := func(_ context.Context, o metric.Observer) error {
 		obsTime := now()
-		g := gauges{reviewItems, findings, rateLimit, repoInfo, workflowRuns, byState, openAgeBucket, openAgeSum, openAgeCount}
+		g := gauges{reviewItems, reviewItemsBy, findings, rateLimit, repoInfo, workflowRuns, byState, openAgeBucket, openAgeSum, openAgeCount}
 		for _, name := range src.ProviderNames() {
 			snap, ok := src.Latest(name)
 			if !ok {
@@ -224,7 +232,7 @@ func register(meter metric.Meter, src SnapshotSource, dims Dimensions, remediati
 		}
 		return nil
 	}
-	if _, err := meter.RegisterCallback(callback, reviewItems, findings, rateLimit, repoInfo, workflowRuns, byState, openAgeBucket, openAgeSum, openAgeCount); err != nil {
+	if _, err := meter.RegisterCallback(callback, reviewItems, reviewItemsBy, findings, rateLimit, repoInfo, workflowRuns, byState, openAgeBucket, openAgeSum, openAgeCount); err != nil {
 		return nil, fmt.Errorf("metrics: register callback: %w", err)
 	}
 
@@ -295,6 +303,7 @@ type findingKey struct {
 // long positional list.
 type gauges struct {
 	reviewItems   metric.Int64ObservableGauge
+	reviewItemsBy metric.Int64ObservableGauge
 	findings      metric.Int64ObservableGauge
 	rateLimit     metric.Int64ObservableGauge
 	repoInfo      metric.Int64ObservableGauge
@@ -361,6 +370,15 @@ func observeSnapshot(o metric.Observer, name string, snap provider.Snapshot, g g
 				attribute.String(attrRepo, repo.Name),
 				attribute.String(attrWorkflow, wf.Workflow),
 				attribute.String(attrConclusion, wf.Conclusion),
+			))
+		}
+
+		for _, ri := range repo.ReviewItems {
+			o.ObserveInt64(g.reviewItemsBy, int64(ri.Count), metric.WithAttributes(
+				attribute.String(attrProvider, name),
+				attribute.String(attrRepo, repo.Name),
+				attribute.String(attrAuthor, ri.Author),
+				attribute.String(attrLabel, ri.Label),
 			))
 		}
 

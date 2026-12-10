@@ -245,6 +245,12 @@ func gitlabEnv(cr *scmv1alpha1.GitLabMetricsExporter) []corev1.EnvVar {
 			corev1.EnvVar{Name: "GITLAB_WORKFLOW_LOOKBACK", Value: cr.Spec.WorkflowLookback.Duration.String()},
 		)
 	}
+	if ri := cr.Spec.ReviewItems; ri != nil {
+		env = append(env, corev1.EnvVar{Name: "GITLAB_REVIEW_AUTHORS", Value: strings.Join(ri.Authors, ",")})
+		if len(ri.Labels) > 0 {
+			env = append(env, corev1.EnvVar{Name: "GITLAB_REVIEW_LABELS", Value: strings.Join(ri.Labels, ",")})
+		}
+	}
 	return append(env, corev1.EnvVar{
 		Name:      "GITLAB_TOKEN",
 		ValueFrom: secretKeyRef(cr.Spec.CredentialsSecret, cr.Spec.TokenKey),

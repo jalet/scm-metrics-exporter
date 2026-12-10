@@ -200,6 +200,40 @@ func TestObservableWorkflowRuns(t *testing.T) {
 	metricdatatest.AssertAggregationsEqual(t, want, collect(t, reader)[metricWorkflowRuns], metricdatatest.IgnoreTimestamp())
 }
 
+func TestObservableReviewItemsBy(t *testing.T) {
+	src := fakeSource{
+		names: []string{"gitlab"},
+		snapshots: map[string]provider.Snapshot{
+			"gitlab": {Repos: []provider.RepoMetrics{
+				{
+					Name:            "grp/alpha",
+					OpenReviewItems: 5,
+					ReviewItems: []provider.ReviewItemStat{
+						{Author: "renovate-bot", Label: "dep:low", Count: 3},
+						{Author: "renovate-bot", Label: provider.ReviewLabelNone, Count: 0},
+					},
+				},
+				{Name: "grp/beta", OpenReviewItems: 2},
+			}},
+		},
+	}
+	reader, _ := setupReader(t, src, Dimensions{}, nil)
+
+	gl := func(label string) attribute.Set {
+		return attribute.NewSet(
+			attribute.String(attrProvider, "gitlab"),
+			attribute.String(attrRepo, "grp/alpha"),
+			attribute.String(attrAuthor, "renovate-bot"),
+			attribute.String(attrLabel, label),
+		)
+	}
+	want := metricdata.Gauge[int64]{DataPoints: []metricdata.DataPoint[int64]{
+		{Attributes: gl("dep:low"), Value: 3},
+		{Attributes: gl(provider.ReviewLabelNone), Value: 0},
+	}}
+	metricdatatest.AssertAggregationsEqual(t, want, collect(t, reader)[metricReviewItemsOpenBy], metricdatatest.IgnoreTimestamp())
+}
+
 func TestScrapeErrorCounter(t *testing.T) {
 	reader, record := setupReader(t, fakeSource{}, Dimensions{}, nil)
 

@@ -77,6 +77,8 @@ type GitLabConfig struct {
 	BaseURL          string
 	CollectWorkflows bool
 	WorkflowLookback time.Duration
+	ReviewAuthors    []string
+	ReviewLabels     []string
 }
 
 // Load reads and validates the configuration for the given provider. It fails fast
@@ -131,6 +133,8 @@ func Load(providerName string) (Config, error) {
 			Token:            os.Getenv("GITLAB_TOKEN"),
 			BaseURL:          os.Getenv("GITLAB_URL"),
 			CollectWorkflows: os.Getenv("GITLAB_COLLECT_WORKFLOWS") == "true",
+			ReviewAuthors:    parseList(os.Getenv("GITLAB_REVIEW_AUTHORS")),
+			ReviewLabels:     parseList(os.Getenv("GITLAB_REVIEW_LABELS")),
 		}
 		if cfg.GitLab.WorkflowLookback, err = getenvDuration("GITLAB_WORKFLOW_LOOKBACK", 0); err != nil {
 			return Config{}, err
@@ -207,7 +211,21 @@ func (c GitLabConfig) validate() error {
 	if c.Token == "" {
 		return errors.New("config: GITLAB_TOKEN is required")
 	}
+	if len(c.ReviewLabels) > 0 && len(c.ReviewAuthors) == 0 {
+		return errors.New("config: GITLAB_REVIEW_LABELS requires GITLAB_REVIEW_AUTHORS")
+	}
 	return nil
+}
+
+// parseList splits a comma-separated list, trimming whitespace and dropping empty entries.
+func parseList(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if v := strings.TrimSpace(part); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // parseDimensions reads a comma-separated dimension list (for example "ecosystem,tool").
