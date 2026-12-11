@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/jalet/scm-metrics-exporter/compare/v0.11.0...v0.12.0) (2026-12-10)
+
+
+### Features
+
+* **gitlab:** count open MRs by author and label ([#50](https://github.com/jalet/scm-metrics-exporter/issues/50)) ([0b35830](https://github.com/jalet/scm-metrics-exporter/commit/0b35830963bf3fa9841d036f4ccd1aba89caf8b5))
+
 ## [0.11.0](https://github.com/jalet/scm-metrics-exporter/compare/v0.10.0...v0.11.0) (2026-12-08)
 
 
