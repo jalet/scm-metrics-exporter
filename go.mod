@@ -1,6 +1,6 @@
 module github.com/jalet/scm-metrics-exporter
 
-go 1.26.12
+go 1.27.5
 
 require (
 	github.com/alicebob/miniredis/v2 v2.38.0
