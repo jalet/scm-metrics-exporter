@@ -4,7 +4,7 @@
 # exporter Deployments the operator creates override the command to /exporter. Go
 # cross-compiles from the native BUILDPLATFORM (no QEMU needed for the compile step).
 
-FROM --platform=$BUILDPLATFORM golang:1.26-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS build
 WORKDIR /src
 
 COPY go.mod go.sum ./
