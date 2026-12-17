@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.1](https://github.com/jalet/scm-metrics-exporter/compare/v0.12.0...v0.12.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** bump Go to 1.26.12 and x/net to v0.64.0 ([#52](https://github.com/jalet/scm-metrics-exporter/issues/52)) ([a80994c](https://github.com/jalet/scm-metrics-exporter/commit/a80994ca9d7fdec1547c5e8ad0e93c572f0ad952))
+* **deps:** upgrade Go to 1.27.5 ([#53](https://github.com/jalet/scm-metrics-exporter/issues/53)) ([12f7600](https://github.com/jalet/scm-metrics-exporter/commit/12f76003b17b6c2c6b6ac8c8ac1066231ceee95a))
+
 ## [0.12.0](https://github.com/jalet/scm-metrics-exporter/compare/v0.11.0...v0.12.0) (2026-12-10)
 
 
